@@ -55,6 +55,30 @@ def test_missing_company_data_stays_none():
     assert (company.name, company.employee_count, company.description) == (None, None, None)
 
 
+def test_null_facts_stay_none():
+    facts = {"name": "Acme", "description": None, "workforce": None}
+    entities = [{"type": "company", "properties": facts}]
+    company, _, _ = run(ok({"url": "https://acme.com/", "entities": entities}))
+    assert (company.name, company.description, company.employee_count) == ("Acme", None, None)
+
+
+@pytest.mark.parametrize(
+    "response",
+    [
+        httpx.Response(200, text="<html>not JSON</html>"),
+        httpx.Response(200, json={}),  # no "results"
+        ok({"title": "no url"}),
+        ok({"url": "https://acme.com/", "entities": [{"type": "company"}]}),  # no "properties"
+        ok({"url": "https://acme.com/", "entities": [
+            {"type": "company", "properties": {"name": "Acme", "description": "Software."}}
+        ]}),  # no "workforce"
+    ],
+)
+def test_unexpected_response_format_raises_exa_error(response):
+    with pytest.raises(ExaError, match="expected format"):
+        run(response)
+
+
 def test_no_homepage_is_not_verified():
     company, _, _ = run(ok({"url": "https://acme.com/labs"}))
     assert company.verified is False

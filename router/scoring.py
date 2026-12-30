@@ -51,7 +51,10 @@ def score_company(company: Company) -> tuple[int, list[str]]:
             f"{config.LARGE_COMPANY_EMPLOYEES - 1} employees"
         )
     else:
-        reasons.append(f"+0 has under {config.MEDIUM_COMPANY_EMPLOYEES} employees")
+        reasons.append(
+            f"+0 has under {config.MEDIUM_COMPANY_EMPLOYEES} employees, "
+            "which always goes to self_serve"
+        )
 
     match = find_industry(company.description)
     if match:
@@ -70,6 +73,8 @@ def score_company(company: Company) -> tuple[int, list[str]]:
 
 
 def choose_owner(score: int, employee_count: int) -> str:
+    if employee_count < config.MEDIUM_COMPANY_EMPLOYEES:
+        return "self_serve"  # too small for a rep, whatever the score
     if score >= config.ENTERPRISE_MIN_SCORE and employee_count >= config.LARGE_COMPANY_EMPLOYEES:
         return "enterprise_rep"
     if score >= config.MIDMARKET_MIN_SCORE:

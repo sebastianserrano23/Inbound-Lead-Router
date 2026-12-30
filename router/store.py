@@ -1,4 +1,8 @@
-"""Save leads. Every store has one method: upsert(lead) -> "created" or "updated"."""
+"""Save leads. Every store has one method: upsert(lead).
+
+It returns "created", "updated" or "kept". "kept" means nothing was written,
+because a needs_review result must not replace a lead that was already routed.
+"""
 
 import hashlib
 import sqlite3
@@ -78,10 +82,12 @@ class SQLiteStore:
         try:
             with connection:  # commits on success, rolls back on error
                 connection.execute(CREATE_TABLE)
-                exists = connection.execute(
-                    "SELECT 1 FROM leads WHERE key = ?", (row["key"],)
+                existing = connection.execute(
+                    "SELECT status FROM leads WHERE key = ?", (row["key"],)
                 ).fetchone()
+                if existing == ("routed",) and row["status"] == "needs_review":
+                    return "kept"
                 connection.execute(UPSERT, row)
         finally:
             connection.close()
-        return "updated" if exists else "created"
+        return "updated" if existing else "created"

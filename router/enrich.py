@@ -22,15 +22,21 @@ def find_company(email_domain: str, api_key: str) -> Company | None:
     If no result can be verified, return the top one with verified=False
     so the caller can show what was rejected.
     """
-    results = search_exa(email_domain, api_key)
-    companies = [to_company(result, email_domain) for result in results]
+    response = search_exa(email_domain, api_key)
+    try:
+        companies = [to_company(result, email_domain) for result in response.json()["results"]]
+    except (KeyError, TypeError, AttributeError, ValueError) as error:
+        # A field is missing, has the wrong type, or the reply isn't JSON at all.
+        raise ExaError(
+            f"Exa's response was not in the expected format ({type(error).__name__}: {error})."
+        ) from error
     for company in companies:
         if company.verified:
             return company
     return companies[0] if companies else None
 
 
-def search_exa(query: str, api_key: str) -> list[dict]:
+def search_exa(query: str, api_key: str) -> httpx.Response:
     """Call Exa. Retry problems that may go away; fail right away on the rest."""
     for wait in [*RETRY_WAITS, None]:  # None marks the last attempt
         try:
@@ -44,7 +50,7 @@ def search_exa(query: str, api_key: str) -> list[dict]:
             problem = type(error).__name__
         else:
             if response.status_code == 200:
-                return response.json()["results"]
+                return response
             if response.status_code == 401:
                 raise ExaError("Exa rejected the API key. Check EXA_API_KEY in .env.")
             problem = f"status {response.status_code}"
@@ -73,7 +79,11 @@ def get_domain(url: str) -> str:
 
 
 def to_company(result: dict, email_domain: str) -> Company:
-    """Convert one Exa result. Anything Exa didn't return stays None."""
+    """Convert one Exa result.
+
+    Exa sends null for facts it doesn't know, and those stay None. A field that
+    is absent means the format changed, so ["name"] is used, not .get("name").
+    """
     url = result["url"]
     company = Company(
         domain=get_domain(url),
@@ -83,9 +93,10 @@ def to_company(result: dict, email_domain: str) -> Company:
     for entity in result.get("entities") or []:
         if entity["type"] == "company":
             facts = entity["properties"]
-            company.name = facts.get("name")
-            company.description = facts.get("description")
-            company.employee_count = (facts.get("workforce") or {}).get("total")
+            company.name = facts["name"]
+            company.description = facts["description"]
+            if facts["workforce"] is not None:
+                company.employee_count = facts["workforce"]["total"]
             break
     # Exa has no industry field. scoring.py works it out from the description.
     return company

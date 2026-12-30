@@ -3,7 +3,7 @@
 # Company size
 LARGE_COMPANY_EMPLOYEES = 200
 LARGE_COMPANY_POINTS = 40
-MEDIUM_COMPANY_EMPLOYEES = 50
+MEDIUM_COMPANY_EMPLOYEES = 50  # smaller companies always go to self_serve
 MEDIUM_COMPANY_POINTS = 25
 
 # Target industries. A company is in an industry if its description contains

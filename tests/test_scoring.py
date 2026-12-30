@@ -23,7 +23,7 @@ def make_company(employees, description="We make software.", domain="acme.com", 
 @pytest.mark.parametrize(
     "employees, score, owner",
     [
-        (49, 40, "midmarket_rep"),
+        (49, 40, "self_serve"),  # 40 points, but under 50 is always self_serve
         (50, 65, "midmarket_rep"),  # 65 points, but too small for enterprise
         (199, 65, "midmarket_rep"),
         (200, 80, "enterprise_rep"),
@@ -68,6 +68,11 @@ def test_reasons_explain_the_score():
         "+40 has 200+ employees",
         '+40 target industry: software (description says "software")',
     ]
+
+
+def test_reasons_explain_why_a_small_company_is_self_serve():
+    decision = decide_for(make_company(49))
+    assert "+0 has under 50 employees, which always goes to self_serve" in decision.reasons
 
 
 def test_reasons_say_when_data_came_from_the_parent_domain():

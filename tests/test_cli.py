@@ -78,9 +78,29 @@ def test_free_email_goes_to_review_and_never_calls_exa(db, monkeypatch):
     assert row["score"] is None
 
 
+def found_nothing(*args, **kwargs):
+    return httpx.Response(200, json={"results": []})
+
+
+def test_needs_review_does_not_overwrite_a_routed_lead(db, monkeypatch, capsys):
+    route(monkeypatch, "jane@acme.com", "--last", "Doe", exa=found_acme)
+    before = tuple(rows(db)[0])
+    capsys.readouterr()
+
+    route(monkeypatch, "jane@acme.com", "--last", "Doe", exa=found_nothing)
+    assert "Saved:    no change (this lead was already routed" in capsys.readouterr().out
+    assert [tuple(row) for row in rows(db)] == [before]
+
+
+def test_routed_replaces_needs_review(db, monkeypatch, capsys):
+    route(monkeypatch, "jane@acme.com", "--last", "Doe", exa=found_nothing)
+    route(monkeypatch, "jane@acme.com", "--last", "Doe", exa=found_acme)
+    assert "Saved:    updated" in capsys.readouterr().out
+    assert rows(db)[0]["status"] == "routed"
+
+
 def test_nothing_found_is_saved_for_review(db, monkeypatch):
-    route(monkeypatch, "jane@acme.com", "--last", "Doe",
-          exa=lambda *a, **k: httpx.Response(200, json={"results": []}))
+    route(monkeypatch, "jane@acme.com", "--last", "Doe", exa=found_nothing)
     [row] = rows(db)
     assert row["status"] == "needs_review"
 

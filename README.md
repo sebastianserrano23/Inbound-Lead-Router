@@ -44,9 +44,17 @@ Exa is mocked, so tests make no network calls.
 - **Industry comes from keywords in the description**, because Exa's company
   data has no industry field.
 - **Missing data stays missing.** No employee count means review, not zero.
+- **Under 50 employees always goes to `self_serve`**, even in a target industry.
+  The score is still shown, and the reasons say why.
+- **A review result never replaces a routed one.** Exa's results vary between runs,
+  so a rerun that comes back `needs_review` leaves the routed lead untouched, and
+  the output says so. A routed result does replace an earlier review.
 - **"Found nothing" and "Exa is down" are different.** Finding nothing is saved
   for review. If Exa is down, it retries 3 times (after 1, 2 and 4 seconds), then
   exits and saves nothing. A bad API key fails right away.
+- **A changed response format is an error, not missing data.** Exa sends `null` for
+  facts it doesn't know, and those stay missing. If an expected field is absent, the
+  tool exits with an error and saves nothing.
 - **`httpx` instead of `exa-py`.** The SDK raises the same error type for a bad key
   and a rate limit. With `httpx` the code can check the status code.
 - **The key is a hash of the normalized email**, so the same person is never
@@ -59,7 +67,8 @@ Exa is mocked, so tests make no network calls.
 - Real companies go to review when Exa doesn't return their homepage.
 - For an email on a shared domain (`joe.example-host.com`), the host's homepage
   would be trusted.
-- Running a lead again replaces its old result, even if the new one is `needs_review`.
+- A routed lead stays routed even if a later run finds a real reason to review it.
+- One badly formatted Exa result fails the whole lookup, even if the others are fine.
 - `category: "company"` is marked legacy in Exa's docs, though it still works.
 - The free email list is short.
 

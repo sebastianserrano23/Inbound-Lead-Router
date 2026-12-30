@@ -76,6 +76,8 @@ def main() -> None:
             saved = "no (dry run)"
         else:
             saved = SQLiteStore(config.DATABASE_PATH).upsert(lead)
+            if saved == "kept":
+                saved = "no change (this lead was already routed, so the earlier result was kept)"
     except (ValueError, ExaError, sqlite3.Error) as error:
         sys.exit(f"Error: {error}\nNothing was saved. It is safe to run this lead again.")
     print_result(lead, saved)
